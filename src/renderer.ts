@@ -10,10 +10,17 @@ import { RateLimit } from "./github.js";
 
 // Track how many lines the last dashboard occupied so we can overwrite in place
 let lastDashboardLines = 0;
+let isFirstRender = true;
+
+export function resetDashboardLineCount(): void {
+  lastDashboardLines = 0;
+}
 
 // ─── TERMINAL UTILS ────────────────────────────────────────────────────────────
 export function cls(): void {
   process.stdout.write("\x1Bc");
+  isFirstRender = true;
+  lastDashboardLines = 0;
 }
 
 function W(): number {
@@ -226,9 +233,10 @@ export function renderDashboard(opts: {
   if (lastDashboardLines > 0) {
     // Move cursor up to the start of the previous dashboard block and clear down
     process.stdout.write(`\x1b[${lastDashboardLines}A\x1b[0J`);
-  } else {
-    // Very first dashboard after startup/setup — do one clean full clear
+  } else if (isFirstRender) {
+    // Very first dashboard after startup — do one clean full clear
     process.stdout.write("\x1b[2J\x1b[H");
+    isFirstRender = false;
   }
 
   process.stdout.write(content);
@@ -336,6 +344,7 @@ function hungerBar(hunger: number): string {
 // ─── SETUP WIZARD ──────────────────────────────────────────────────────────────
 export function renderSetup(): void {
   cls();
+  resetDashboardLineCount();
   console.log(chalk.hex("#FF69B4")(`
   ╔══════════════════════════════════════╗
   ║   🐾  ASCII Pet Buddy Setup  🐾      ║
@@ -346,6 +355,7 @@ export function renderSetup(): void {
 }
 
 export function renderHelp(): void {
+  resetDashboardLineCount();
   console.log(chalk.hex("#FFD700")(`
   ╭──────────────────────────────────────────╮
   │  🐾  ASCII Pet Buddy - Commands           │
@@ -372,5 +382,6 @@ export function renderLoading(msg: string, frame: number): void {
 }
 
 export function renderInline(msg: string, color: Chalk = chalk.white): void {
+  resetDashboardLineCount();
   console.log(`\n  ${color(msg)}\n`);
 }

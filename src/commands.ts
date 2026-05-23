@@ -7,7 +7,7 @@ import { PetMood, getMoodColor, getSpeciesEmoji,
          EVENT_FOOD_MAP, progressBar, coloredBar } from "./animations.js";
 import { GitHubClient, RateLimit } from "./github.js";
 import { petThePet, snoozePet, feedPet, collectStars } from "./pet.js";
-import { renderHelp, renderInline, renderLoading, renderSetup } from "./renderer.js";
+import { renderHelp, renderInline, renderLoading, renderSetup, trackedLog, eraseLastAnswer } from "./renderer.js";
 
 type AppState = {
   config: AppConfig;
@@ -29,21 +29,21 @@ export async function runSetupWizard(
   const ask = (q: string): Promise<string> =>
     new Promise((res) => rl.question(chalk.cyan(q), (a) => res(a.trim())));
 
-  console.log(chalk.yellow("  🐱 Species choices: cat, dog, bunny, fox, hamster"));
+  trackedLog(chalk.yellow("  🐱 Species choices: cat, dog, bunny, fox, hamster"));
   const species = await ask("  Pick your pet species: ") as PetData["species"];
   const validSpecies = ["cat", "dog", "bunny", "fox", "hamster"];
   const chosenSpecies = validSpecies.includes(species) ? species : "cat";
 
   const name = (await ask(`  Name your ${chosenSpecies}: `)) || "Buddy";
 
-  console.log(chalk.yellow("\n  🎭 Personality choices: playful, lazy, energetic, grumpy, sweet"));
+  trackedLog(chalk.yellow("\n  🎭 Personality choices: playful, lazy, energetic, grumpy, sweet"));
   const personality = await ask("  Pick personality: ") as PetData["personality"];
   const validPersonality = ["playful", "lazy", "energetic", "grumpy", "sweet"];
   const chosenPersonality = validPersonality.includes(personality) ? personality : "playful";
 
-  console.log(chalk.gray("\n  🔑 GitHub Integration (optional but fun!)"));
-  console.log(chalk.gray("  Get a token at: https://github.com/settings/tokens"));
-  console.log(chalk.gray("  Required scopes: repo, read:user\n"));
+  trackedLog(chalk.gray("\n  🔑 GitHub Integration (optional but fun!)"));
+  trackedLog(chalk.gray("  Get a token at: https://github.com/settings/tokens"));
+  trackedLog(chalk.gray("  Required scopes: repo, read:user\n"));
   const token    = await ask("  GitHub Personal Access Token (leave blank to skip): ");
   const username = token ? await ask("  GitHub Username: ") : "";
 
@@ -57,7 +57,7 @@ export async function runSetupWizard(
 
   saveConfig(config);
 
-  console.log(chalk.hex("#00FF87")(`\n  ✅ ${name} the ${chosenSpecies} is ready! 🎉\n`));
+  trackedLog(chalk.hex("#00FF87")(`\n  ✅ ${name} the ${chosenSpecies} is ready! 🎉\n`));
   await new Promise((r) => setTimeout(r, 1200));
   return config;
 }
@@ -144,8 +144,8 @@ export async function handleCommand(
       const ask = (q: string): Promise<string> =>
         new Promise((res) => rl.question(chalk.cyan(q), (a) => res(a.trim())));
 
-      console.log(chalk.gray("\n  Get token at: https://github.com/settings/tokens"));
-      console.log(chalk.gray("  Required scopes: repo, read:user\n"));
+      trackedLog(chalk.gray("\n  Get token at: https://github.com/settings/tokens"));
+      trackedLog(chalk.gray("  Required scopes: repo, read:user\n"));
       const token    = await ask("  New GitHub Token: ");
       const username = await ask("  GitHub Username:  ");
 
@@ -194,7 +194,7 @@ export async function handleCommand(
         const resetIn  = Math.max(0, rl2.reset * 1000 - Date.now());
         const resetMin = Math.ceil(resetIn / 60000);
 
-        console.log(chalk.hex("#00BFFF")(`
+        trackedLog(chalk.hex("#00BFFF")(`
   ╭────────────────────────────────────╮
   │  🔑  GitHub API Rate Limit         │
   ├────────────────────────────────────┤
@@ -229,7 +229,7 @@ export async function handleCommand(
       const spec = getSpeciesEmoji(pet.species);
       const cache = config.cacheData;
 
-      console.log(chalk.hex("#FFD700")(`
+      trackedLog(chalk.hex("#FFD700")(`
   ╭────────────────────────────────────────╮
   │  📊  Stats for ${spec} ${pet.name.padEnd(20)}│
   ├────────────────────────────────────────┤
@@ -256,22 +256,22 @@ export async function handleCommand(
         renderInline("No commit data. Use /feed to fetch.", chalk.yellow);
         return { quit: false, refresh: false };
       }
-      console.log(chalk.hex("#FF69B4").bold("\n  💾 Recent Commits\n"));
-      console.log(chalk.hex("#FF69B4")("  " + "─".repeat(60)));
+      trackedLog(chalk.hex("#FF69B4").bold("\n  💾 Recent Commits\n"));
+      trackedLog(chalk.hex("#FF69B4")("  " + "─".repeat(60)));
       commits.forEach((c: any, i: number) => {
         const sha    = chalk.bgHex("#333333")(chalk.white(` ${c.sha.slice(0, 7)} `));
         const msg    = chalk.white.bold(truncate(c.commit.message.split("\n")[0], 40));
         const author = chalk.cyan(c.commit.author.name);
         const time   = formatTimeAgo(c.commit.author.date);
         const num    = chalk.gray(`${(i + 1).toString().padStart(2)}.`);
-        console.log(`  ${num} ${sha} ${msg}`);
-        console.log(`       ${chalk.gray("↳")} ${author}  ${time}`);
+        trackedLog(`  ${num} ${sha} ${msg}`);
+        trackedLog(`       ${chalk.gray("↳")} ${author}  ${time}`);
         if (c.commit.message.includes("\n")) {
           const body = c.commit.message.split("\n").slice(1).join(" ").trim();
-          if (body) console.log(`       ${chalk.gray(truncate(body, 45))}`);
+          if (body) trackedLog(`       ${chalk.gray(truncate(body, 45))}`);
         }
       });
-      console.log(chalk.hex("#FF69B4")("  " + "─".repeat(60) + "\n"));
+      trackedLog(chalk.hex("#FF69B4")("  " + "─".repeat(60) + "\n"));
       return { quit: false, refresh: false };
     }
 
@@ -282,8 +282,8 @@ export async function handleCommand(
         renderInline("No repo data. Use /feed to fetch.", chalk.yellow);
         return { quit: false, refresh: false };
       }
-      console.log(chalk.hex("#00FF87").bold("\n  📦 Repositories\n"));
-      console.log(chalk.hex("#00FF87")("  " + "─".repeat(65)));
+      trackedLog(chalk.hex("#00FF87").bold("\n  📦 Repositories\n"));
+      trackedLog(chalk.hex("#00FF87")("  " + "─".repeat(65)));
       repos.forEach((r: any, i: number) => {
         const num   = chalk.gray(`${(i + 1).toString().padStart(2)}.`);
         const priv  = r.private ? chalk.red("🔒") : chalk.green("🌍");
@@ -295,13 +295,19 @@ export async function handleCommand(
         const forks = chalk.cyan(`🍴${r.forks_count}`.padEnd(4));
         const iss   = chalk.red(`🐛${r.open_issues_count}`.padEnd(4));
         const upd   = formatTimeAgo(r.updated_at);
-        console.log(`  ${num} ${priv} ${name} ${lang} ${stars} ${forks} ${iss} ${upd}`);
+        trackedLog(`  ${num} ${priv} ${name} ${lang} ${stars} ${forks} ${iss} ${upd}`);
         if (r.description) {
-          console.log(`       ${chalk.gray(truncate(r.description, 50))}`);
+          trackedLog(`       ${chalk.gray(truncate(r.description, 50))}`);
         }
       });
-      console.log(chalk.hex("#00FF87")("  " + "─".repeat(65) + "\n"));
+      trackedLog(chalk.hex("#00FF87")("  " + "─".repeat(65) + "\n"));
       return { quit: false, refresh: false };
+    }
+
+    // ── /erase-answer ──────────────────────────────────────────────────────────
+    case "/erase-answer": {
+      eraseLastAnswer();
+      return { quit: false, refresh: true };
     }
 
     // ── /status ────────────────────────────────────────────────────────────────

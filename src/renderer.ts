@@ -10,10 +10,48 @@ import { RateLimit } from "./github.js";
 
 // Track how many lines the last dashboard occupied so we can overwrite in place
 let lastDashboardLines = 0;
+let lastAnswerLines = 0;
+let pendingAnswerLines = 0;
+let isFirstRender = true;
+
+export function resetDashboardLineCount(): void {
+  lastDashboardLines = 0;
+}
+
+export function recordOutput(text: string): void {
+  if (!text) return;
+  const width = W();
+  // If it ends with \n, the last split element is empty and doesn't represent a new line to erase
+  const lines = text.endsWith("\n") ? text.slice(0, -1).split("\n") : text.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const visible = line.replace(/\x1B\[[0-9;]*m/g, "").length;
+    pendingAnswerLines += Math.max(1, Math.ceil(visible / width));
+  }
+}
+
+export function trackedLog(...args: any[]): void {
+  const msg = args.map(arg => String(arg)).join(" ");
+  recordOutput(msg + "\n");
+  console.log(msg);
+}
+
+export function eraseLastAnswer(): void {
+  const totalUp = lastDashboardLines + lastAnswerLines;
+  if (totalUp > 0) {
+    process.stdout.write(`\x1b[${totalUp}A\x1b[0J`);
+    lastDashboardLines = 0;
+    lastAnswerLines = 0;
+  }
+}
 
 // ─── TERMINAL UTILS ────────────────────────────────────────────────────────────
 export function cls(): void {
   process.stdout.write("\x1Bc");
+  isFirstRender = true;
+  lastDashboardLines = 0;
+  lastAnswerLines = 0;
+  pendingAnswerLines = 0;
 }
 
 function W(): number {
@@ -227,8 +265,16 @@ export function renderDashboard(opts: {
     // Move cursor up to the start of the previous dashboard block and clear down
     process.stdout.write(`\x1b[${lastDashboardLines}A\x1b[0J`);
   } else {
-    // Very first dashboard after startup/setup — do one clean full clear
-    process.stdout.write("\x1b[2J\x1b[H");
+    // We are starting a new dashboard block after a command output (or at startup)
+    lastAnswerLines = pendingAnswerLines;
+    pendingAnswerLines = 0;
+
+    if (isFirstRender) {
+      // Very first dashboard after startup — do one clean full clear
+      process.stdout.write("\x1b[2J\x1b[H");
+      isFirstRender = false;
+      lastAnswerLines = 0;
+    }
   }
 
   process.stdout.write(content);
@@ -336,17 +382,20 @@ function hungerBar(hunger: number): string {
 // ─── SETUP WIZARD ──────────────────────────────────────────────────────────────
 export function renderSetup(): void {
   cls();
-  console.log(chalk.hex("#FF69B4")(`
+  resetDashboardLineCount();
+  const text = chalk.hex("#FF69B4")(`
   ╔══════════════════════════════════════╗
   ║   🐾  ASCII Pet Buddy Setup  🐾      ║
   ╚══════════════════════════════════════╝
-  `));
-  console.log(chalk.cyan("  Let's set up your new digital pet!"));
-  console.log(chalk.gray("  Your pet watches your GitHub and gets hungry without commits!\n"));
+  `);
+  trackedLog(text);
+  trackedLog(chalk.cyan("  Let's set up your new digital pet!"));
+  trackedLog(chalk.gray("  Your pet watches your GitHub and gets hungry without commits!\n"));
 }
 
 export function renderHelp(): void {
-  console.log(chalk.hex("#FFD700")(`
+  resetDashboardLineCount();
+  const text = chalk.hex("#FFD700")(`
   ╭──────────────────────────────────────────╮
   │  🐾  ASCII Pet Buddy - Commands           │
   ├──────────────────────────────────────────┤
@@ -361,9 +410,11 @@ export function renderHelp(): void {
   │  /commits    Recent commits               │
   │  /repos      Top repos                    │
   │  /help       This help                    │
+  │  /erase-answer Erase last command output  │
   │  /quit       Exit                         │
   ╰──────────────────────────────────────────╯
-  `));
+  `);
+  trackedLog(text);
 }
 
 export function renderLoading(msg: string, frame: number): void {
@@ -372,5 +423,8 @@ export function renderLoading(msg: string, frame: number): void {
 }
 
 export function renderInline(msg: string, color: Chalk = chalk.white): void {
-  console.log(`\n  ${color(msg)}\n`);
+  resetDashboardLineCount();
+  const text = `\n  ${color(msg)}\n`;
+  recordOutput(text + "\n");
+  console.log(text);
 }

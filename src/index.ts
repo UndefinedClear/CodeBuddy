@@ -5,7 +5,7 @@ import { loadConfig, saveConfig } from "./store.js";
 import { GitHubClient } from "./github.js";
 import { calculateMood, tickPet, feedPet, collectStars } from "./pet.js";
 import { PetMood, SPINNERS } from "./animations.js";
-import { renderDashboard, renderInline, cls } from "./renderer.js";
+import { renderDashboard, renderInline, cls, resetDashboardLineCount } from "./renderer.js";
 import { runSetupWizard, handleCommand } from "./commands.js";
 
 dotenv.config();
@@ -170,6 +170,11 @@ async function main() {
     if (result.refresh) {
       state.mood  = calculateMood(pet, !!client) as PetMood;
       needsRender = true;
+    } else {
+      // Even if we don't refresh immediately, a command was just handled.
+      // If it printed something, we must ensure the next natural render
+      // doesn't overwrite it.
+      resetDashboardLineCount();
     }
 
     rl.prompt();
